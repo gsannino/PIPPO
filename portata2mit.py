@@ -308,7 +308,15 @@ def write_mapping_csv(out_csv: str, mapping: dict) -> None:
 
 # ------------------------ Main projection loop ------------------------ #
 
-def project_time_series(ds: xr.Dataset, mapping: dict, out_nc: str, XC: np.ndarray, YC: np.ndarray, tol: float = 1e-12) -> None:
+def project_time_series(
+    ds: xr.Dataset,
+    mapping: dict,
+    out_nc: str,
+    XC: np.ndarray,
+    YC: np.ndarray,
+    wet_mask: np.ndarray,
+    tol: float = 1e-12,
+) -> None:
     ny, nx = XC.shape
 
     # Time axis information
@@ -349,8 +357,8 @@ def project_time_series(ds: xr.Dataset, mapping: dict, out_nc: str, XC: np.ndarr
         if rel_err > tol:
             logging.warning(f"t={t}: conservation relative error {rel_err:.3e} exceeds tol {tol:.1e}")
 
-        # Write to NetCDF
-        vq[t, :, :] = runoff_2d
+        # Apply land-sea mask and write to NetCDF
+        vq[t, :, :] = runoff_2d * wet_mask
         vtime[t] = time_vals[t]
 
         if (t % max(1, nt // 10)) == 0:
@@ -395,7 +403,7 @@ def main() -> None:
     write_mapping_csv(args.output_csv, mapping)
 
     logging.info("Projecting full time series and writing NetCDF ...")
-    project_time_series(ds, mapping, args.output_nc, XC, YC, tol=1e-12)
+    project_time_series(ds, mapping, args.output_nc, XC, YC, wet_mask, tol=1e-12)
 
     logging.info("Done.")
 
